@@ -1,5 +1,6 @@
 import pytest
 import numpy as np
+import pandas as pd
 from unittest import mock
 from anndata import AnnData
 from anndata._core.views import ArrayView
@@ -109,6 +110,22 @@ class TestGeneformerTokenizer:
         assert "ensembl_id" in result.var.columns
         assert list(result.var["ensembl_id"]) == list(result.var_names)
         assert set(result.var["ensembl_id"]) == {"Gene1", "Gene2"}
+        summed = result[:, result.var["ensembl_id"] == "Gene2"].X
+        summed = summed.toarray() if sp.issparse(summed) else np.asarray(summed)
+        np.testing.assert_array_equal(summed.ravel(), [2 + 3 + 7, 5 + 6 + 8])
+
+    def test_sum_ensembl_ids_collapsed_string_dtype_obs_names(self):
+        # Cell names stored with pandas' "string" dtype used to crash the collapse
+        # with "Index of obs must match index of X".
+        adata = AnnData(X=sp.csr_matrix([[1, 2, 3, 7], [4, 5, 6, 8]]))
+        adata.obs.index = pd.Index(["0", "1"], dtype="string")
+        adata.var["ensembl_id"] = ["ENSG1", "ENSG2", "ENSG3", "ENSG3"]
+        gene_mapping_dict = {"ENSG1": "Gene1", "ENSG2": "Gene2", "ENSG3": "Gene2"}
+        gene_token_dict = {"Gene1": 1, "Gene2": 2}
+
+        result = sum_ensembl_ids(adata, True, gene_mapping_dict, gene_token_dict)
+
+        assert list(result.obs_names) == ["0", "1"]
         summed = result[:, result.var["ensembl_id"] == "Gene2"].X
         summed = summed.toarray() if sp.issparse(summed) else np.asarray(summed)
         np.testing.assert_array_equal(summed.ravel(), [2 + 3 + 7, 5 + 6 + 8])
