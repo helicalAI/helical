@@ -174,7 +174,10 @@ def sum_ensembl_ids(
             processed_genes = pd.concat(processed_genes, axis=0)
             var_df = pd.DataFrame({"ensembl_id_collapsed": processed_genes.columns})
             var_df.index = processed_genes.columns
-            processed_genes = sc.AnnData(X=processed_genes, obs=data.obs, var=var_df)
+            # Plain values: anndata rejects a DataFrame whose index dtype differs from obs.index.
+            processed_genes = sc.AnnData(
+                X=processed_genes.to_numpy(), obs=data.obs, var=var_df
+            )
 
             data_dedup = data[:, ~data.var.index.isin(dup_genes)]  # Deduplicated data
             data_dedup = sc.concat([data_dedup, processed_genes], axis=1)
