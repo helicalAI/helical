@@ -11,6 +11,8 @@ from pathlib import Path
 from tqdm import tqdm
 from helical.constants.paths import CACHE_DIR_HELICAL
 import hashlib
+import shutil
+import uuid
 
 LOGGER = logging.getLogger(__name__)
 INTERVAL = 1000
@@ -59,20 +61,33 @@ class Downloader(Logger):
 
         output.parent.mkdir(parents=True, exist_ok=True)
 
-        if not self.total_length:
-            # If total length unknown, just write content directly without progress bar
-            with open(output, "wb") as f:
-                f.write(response.content)
-        else:
-            with (
-                open(output, "wb") as f,
-                tqdm(
-                    total=self.total_length, unit="B", unit_scale=True, desc=output.name
-                ) as pbar,
-            ):
-                for data in response.iter_content(chunk_size=CHUNK_SIZE):
-                    f.write(data)
-                    pbar.update(len(data))
+        # Written under a name of its own and moved into place once complete. A
+        # process that needs the same file at the same time must never find a
+        # half-written one: download_via_name would delete it as corrupted, and
+        # the process still writing it would then fail its own check.
+        partial = output.with_name(f"{output.name}.{uuid.uuid4().hex}.part")
+        try:
+            if not self.total_length:
+                # If total length unknown, just write content directly without progress bar
+                with open(partial, "wb") as f:
+                    f.write(response.content)
+            else:
+                with (
+                    open(partial, "wb") as f,
+                    tqdm(
+                        total=self.total_length,
+                        unit="B",
+                        unit_scale=True,
+                        desc=output.name,
+                    ) as pbar,
+                ):
+                    for data in response.iter_content(chunk_size=CHUNK_SIZE):
+                        f.write(data)
+                        pbar.update(len(data))
+            # A rename where the file system has one; a copy where it does not.
+            shutil.move(partial, output)
+        finally:
+            partial.unlink(missing_ok=True)
 
     def download_via_name(self, name: str) -> None:
         bucket_name = "helicalpackage"

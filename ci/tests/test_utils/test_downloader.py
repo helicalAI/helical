@@ -41,6 +41,45 @@ def _write(cache, content=CONTENT):
     return path
 
 
+def _streaming_downloader(chunks):
+    response = mock.Mock(status_code=200, headers={"content-length": str(len(CONTENT))})
+    response.iter_content.side_effect = chunks
+    downloader = Downloader()
+    downloader.session = mock.Mock(get=mock.Mock(return_value=response))
+    return downloader
+
+
+def test_file_appears_only_once_the_download_is_complete(cache):
+    path = cache / NAME
+    present_during_download = []
+
+    def chunks(chunk_size):
+        for part in (CONTENT[:5], CONTENT[5:]):
+            present_during_download.append(path.exists())
+            yield part
+
+    _streaming_downloader(chunks).download_via_link(path, "https://example.invalid/x")
+
+    assert present_during_download == [False, False]
+    assert path.read_bytes() == CONTENT
+    assert list(path.parent.iterdir()) == [path]  # the partial file is gone
+
+
+def test_interrupted_download_leaves_nothing_behind(cache):
+    path = cache / NAME
+
+    def chunks(chunk_size):
+        yield CONTENT[:5]
+        raise requests.ConnectionError("dropped")
+
+    with pytest.raises(requests.ConnectionError, match="dropped"):
+        _streaming_downloader(chunks).download_via_link(
+            path, "https://example.invalid/x"
+        )
+
+    assert list(path.parent.iterdir()) == []
+
+
 def test_valid_file_is_checked_once_per_process(cache):
     _write(cache)
     head = mock.Mock(return_value=_response())
