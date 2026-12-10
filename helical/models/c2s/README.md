@@ -100,7 +100,7 @@ and if not specified is set to `None`. If you forget to specify this you can alw
 in a list later (see notebook example).
 
 ```python
-from helical.models.cell2sen import Cell2Sen, Cell2SenConfig
+from helical.models.c2s import Cell2Sen, Cell2SenConfig
 import anndata as ad
 
 # if you would like to use 4-bit quantization for reduced memory usage, set use_quantization=True in the config
@@ -110,7 +110,7 @@ cell2sen = Cell2Sen(configurer=config)
 adata = ad.read_h5ad("dataset.h5ad")
 processed_dataset = cell2sen.process_data(adata)
 
-embeddings, attention_maps = cell2sen.get_embeddings(processed_dataset, output_attentions=True)
+embeddings, attention_maps, gene_names = cell2sen.get_embeddings(processed_dataset, output_attentions=True)
 print("State embeddings shape:", embeddings.shape)
 
 perturbed_dataset, perturbed_sentences = cell2sen.get_perturbations(processed_dataset)
