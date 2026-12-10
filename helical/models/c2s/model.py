@@ -33,7 +33,7 @@ class Cell2Sen(HelicalBaseFoundationModel):
     Example
     -------
     ```python
-    from helical.models.cell2sen import Cell2Sen, Cell2SenConfig
+    from helical.models.c2s import Cell2Sen, Cell2SenConfig
     import anndata as ad
 
     config = Cell2SenConfig(batch_size=16)
