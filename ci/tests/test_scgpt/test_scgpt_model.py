@@ -54,6 +54,20 @@ class TestSCGPTModel:
         assert self.scgpt.gene_names == "index"
         assert self.scgpt.gene_names in self.data.var
 
+    def test_process_data_keeps_renamed_ensembl_genes(self, monkeypatch):
+        # Regression test for #458: the mapping table names ENSG00000204442 NALF1,
+        # but the vocabulary has its previous HGNC symbol, FAM155A.
+        monkeypatch.setattr(
+            self.scgpt, "vocab", {"FAM155A": 0, "ACTB": 1, "<pad>": 2, "<cls>": 3}
+        )
+        data = AnnData(X=np.array([[4, 7]], dtype=np.float32))
+        data.var_names = ["ENSG00000204442", "ENSG00000075624"]  # NALF1, ACTB
+
+        dataset = self.scgpt.process_data(data, gene_names="index")
+
+        np.testing.assert_array_equal(dataset.gene_ids, [0, 1])
+        np.testing.assert_array_equal(np.asarray(dataset.count_matrix), [[4, 7]])
+
     dummy_data = ad.read_h5ad("ci/tests/data/cell_type_sample.h5ad")
 
     @pytest.mark.parametrize(
