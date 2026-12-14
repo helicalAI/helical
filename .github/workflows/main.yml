@@ -16,7 +16,12 @@ permissions:
 
 jobs:
   tests:
-    runs-on: self-hosted
+    # Each of the four GPU jobs gets a machine with one GPU, started for the job and
+    # removed after it. The machine starts empty, so every job installs its packages and
+    # downloads its model files itself.
+    runs-on: eks-gpu-public
+    # Without a limit, a job that hangs keeps its machine for GitHub's default of 6 hours.
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
@@ -55,7 +60,8 @@ jobs:
           
   integration-tests:
     needs: tests
-    runs-on: self-hosted
+    runs-on: eks-gpu-public
+    timeout-minutes: 90
     env:
       CUDA_VISIBLE_DEVICES: 0
     steps:
@@ -177,7 +183,8 @@ jobs:
     #     guard against routing BERT through attn_implementation='flash_attention_2'.
     # (2) HelixmRNA actually loads and runs on the FA2 path.
     needs: tests
-    runs-on: self-hosted
+    runs-on: eks-gpu-public
+    timeout-minutes: 90
     env:
       CUDA_VISIBLE_DEVICES: 0
     steps:
@@ -214,7 +221,8 @@ jobs:
 
   notebooks:
     needs: tests
-    runs-on: self-hosted
+    runs-on: eks-gpu-public
+    timeout-minutes: 90
     env:
       CUDA_VISIBLE_DEVICES: 0
     steps:
