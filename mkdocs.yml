@@ -71,6 +71,7 @@ nav:
     - HyenaDNA-Fine-Tuning: ./notebooks/HyenaDNA-Fine-Tuning.ipynb
     - Cell-Gene-Cls-embedding-generation: ./notebooks/Cell-Gene-Cls-embedding-generation.ipynb
     - Evo-2-example: ./notebooks/Evo-2.ipynb
+    - Transcriptome-Trajectory-Inference: ./notebooks/Transcriptome-Trajectory-Inference.ipynb
    
 theme:
   name: material
