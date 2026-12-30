@@ -2,9 +2,10 @@ import os
 from typing import Literal
 import scanpy as sc
 from helical.models.base_models import HelicalRNAModel
+from helical.models.scgpt.renamed_genes import RENAMED_GENES
 from helical.models.scgpt.scgpt_config import scGPTConfig
 import numpy as np
-from helical.utils.mapping import ensure_gene_symbols
+from helical.utils.mapping import ensure_gene_symbols, strip_ensembl_version
 import pandas as pd
 from anndata import AnnData
 import logging
@@ -19,6 +20,27 @@ from tqdm import tqdm
 
 LOGGER = logging.getLogger(__name__)
 os.environ["KMP_DUPLICATE_LIB_OK"] = "True"
+
+
+def _use_vocabulary_symbols(adata: AnnData, gene_names: str, vocab: dict) -> AnnData:
+    """Rename genes that HGNC renamed after scGPT was trained to the vocabulary's symbol.
+
+    ``ensure_gene_symbols`` names Ensembl IDs from a newer table than the
+    vocabulary, so such a gene would be dropped although its Ensembl ID did not
+    change (ENSG00000204442 is NALF1 there, FAM155A in the vocabulary). Only genes
+    that came from an Ensembl ID and whose name is not in the vocabulary change.
+    """
+    names = list(adata.var_names)
+    taken = set(names)
+    for i, original in enumerate(adata.var["original_gene_id"]):
+        symbol = RENAMED_GENES.get(strip_ensembl_version(original))
+        if symbol and names[i] not in vocab and symbol not in taken:
+            names[i] = symbol
+            taken.add(symbol)
+    adata.var_names = names
+    if gene_names in adata.var.columns:
+        adata.var[gene_names] = names
+    return adata
 
 
 class scGPT(HelicalRNAModel):
@@ -367,7 +389,11 @@ class scGPT(HelicalRNAModel):
         # scGPT's vocabulary is keyed on gene symbols, so an Ensembl-indexed
         # AnnData used to filter to zero genes and raise below. Ensembl IDs are
         # translated per entry, so a symbol-keyed or mixed index is unaffected.
-        adata = ensure_gene_symbols(adata, gene_names)
+        symbols = ensure_gene_symbols(adata, gene_names)
+        # A new object means some identifiers were Ensembl IDs (#458).
+        if symbols is not adata:
+            symbols = _use_vocabulary_symbols(symbols, gene_names, self.vocab)
+        adata = symbols
 
         self.gene_names = gene_names
         if fine_tuning:
